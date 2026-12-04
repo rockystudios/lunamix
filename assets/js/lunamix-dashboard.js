@@ -10,6 +10,7 @@
   const CINNY_CHAT_URL = 'https://skiingbeast2025.github.io/cinny/';
   const PROXY_LIST_URL = 'https://yourworstnightmare1.github.io/proxy-list/';
   const FERN_PROXY_URL = 'https://s3.amazonaws.com/deaganfern/index.html';
+  const GUST_PROXY_URL = './gust.html';
   const WEBRETRO_EMULATOR_URL = 'https://skiingbeast2025.github.io/webretro/';
 
   const DEFAULT_PINS = ['games', 'chat', 'browser', 'eaglercraft', 'notes', 'appstore'];
@@ -20,7 +21,6 @@
     tools: [
       'notes',
       'music',
-      'mediaviewer',
       'creator',
       'terminal',
       'files',
@@ -48,7 +48,6 @@
     'fern',
     'notes',
     'music',
-    'mediaviewer',
     'creator',
     'terminal',
     'files',
@@ -82,7 +81,6 @@
     fern: 'Launch the Fern Proxy web portal inside your workspace.',
     notes: 'Write, search, and organize personal notes per account.',
     music: 'Listen to ambient synth tracks with built-in visualizer.',
-    mediaviewer: 'Preview local images, audio, and video clips cleanly.',
     creator: 'Code and preview custom HTML, CSS, and JS mini web apps.',
     terminal: 'Run Lunamix shell commands and inspect system diagnostics.',
     files: 'Manage virtual files, folders, and quick text documents.',
@@ -407,6 +405,7 @@
       chat: CINNY_CHAT_URL,
       browser: PROXY_LIST_URL,
       fern: FERN_PROXY_URL,
+      gust: GUST_PROXY_URL,
       eaglercraft: eaglerUrl,
       emulator: WEBRETRO_EMULATOR_URL
     };

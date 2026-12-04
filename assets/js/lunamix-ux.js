@@ -153,16 +153,6 @@
       description: 'Track unlocked milestones, XP progress, and account badges.'
     },
     {
-      id: 'mediaviewer',
-      launchId: 'mediaviewer',
-      aliases: ['mediaviewer'],
-      name: 'Media Viewer',
-      icon: 'fa-photo-film',
-      color: '#2dd4bf',
-      category: 'Media',
-      description: 'Preview images, screenshots, and video clips from your workspace.'
-    },
-    {
       id: 'terminal',
       launchId: 'terminal',
       aliases: ['terminal'],
@@ -288,6 +278,7 @@
   ];
 
   const DEFAULT_INSTALLED_IDS = APPS_CATALOG.map((a) => a.id);
+  const CORE_ALWAYS_VISIBLE = new Set(['settings', 'about', 'cloak', 'appstore', 'achievements']);
 
   const LunamixAppStore = {
     catalog: APPS_CATALOG,
@@ -392,6 +383,7 @@
     },
 
     uninstallApp(appId) {
+      if (CORE_ALWAYS_VISIBLE.has(appId)) return false;
       const entry = APPS_CATALOG.find((a) => a.id === appId);
       if (!entry) return false;
       const installed = this.getInstalledApps().filter((id) => id !== appId);
@@ -441,19 +433,21 @@
         });
       });
 
-      document.querySelectorAll('.desktop-icon[data-app]').forEach((el) => {
+      document.querySelectorAll('.desktop-icon[data-app], .start-menu .app-item[data-app]').forEach((el) => {
         const id = el.getAttribute('data-app');
-        if (Object.prototype.hasOwnProperty.call(aliasMap, id)) {
-          el.style.display = aliasMap[id] ? '' : 'none';
+        if (CORE_ALWAYS_VISIBLE.has(id)) {
+          el.style.display = '';
+          el.setAttribute('data-app-hidden', 'false');
+        } else if (Object.prototype.hasOwnProperty.call(aliasMap, id)) {
+          const visible = Boolean(aliasMap[id]);
+          el.style.display = visible ? '' : 'none';
+          el.setAttribute('data-app-hidden', visible ? 'false' : 'true');
         }
       });
 
-      document.querySelectorAll('.start-menu .app-item[data-app]').forEach((el) => {
-        const id = el.getAttribute('data-app');
-        if (Object.prototype.hasOwnProperty.call(aliasMap, id)) {
-          el.style.display = aliasMap[id] ? '' : 'none';
-        }
-      });
+      if (LunamixDesktopGrid && LunamixDesktopGrid._initialized) {
+        LunamixDesktopGrid.applyLayout();
+      }
     },
 
     getTheme() {
@@ -514,13 +508,15 @@
 
     refreshUI() {
       if (this._activeWinBody && document.body.contains(this._activeWinBody)) {
-        this.renderAppStoreApp(this._activeWinBody);
+        this.renderAppStoreApp(this._activeWinBody, this._activeWinObj);
       }
     },
 
-    renderAppStoreApp(winBody) {
+    renderAppStoreApp(winBody, winObj) {
       if (!winBody) return;
       this._activeWinBody = winBody;
+      if (winObj) this._activeWinObj = winObj;
+      const activeWinObj = this._activeWinObj;
 
       const installed = this.getInstalledApps();
       const currentTheme = this.getTheme();
@@ -599,26 +595,35 @@
         `;
       }).join('');
 
+      const storeControlsHtml = `
+        <div class="lm-store-tabs">
+          <button class="lm-store-tab ${this._activeTab === 'apps' ? 'active' : ''}" data-tab="apps">
+            <i class="fa-solid fa-cubes"></i> Apps (${installed.length}/${APPS_CATALOG.length})
+          </button>
+          <button class="lm-store-tab ${this._activeTab === 'themes' ? 'active' : ''}" data-tab="themes">
+            <i class="fa-solid fa-palette"></i> Themes (${THEMES_CATALOG.length})
+          </button>
+        </div>
+        <div class="lm-store-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="lmStoreSearchInput" placeholder="Search apps or themes..." value="${escapeHtml(this._searchQuery)}" />
+        </div>
+      `;
+      const headerSlot = activeWinObj && typeof activeWinObj.setHeaderContent === 'function'
+        ? activeWinObj.setHeaderContent(storeControlsHtml)
+        : null;
+
       winBody.innerHTML = `
         <div class="lm-store">
+          ${headerSlot ? '' : `
           <div class="lm-store-header">
             <div class="lm-store-title">
               <i class="fa-solid fa-bag-shopping"></i>
               <span>Lunamix App Store</span>
             </div>
-            <div class="lm-store-tabs">
-              <button class="lm-store-tab ${this._activeTab === 'apps' ? 'active' : ''}" data-tab="apps">
-                <i class="fa-solid fa-cubes"></i> Apps (${installed.length}/${APPS_CATALOG.length})
-              </button>
-              <button class="lm-store-tab ${this._activeTab === 'themes' ? 'active' : ''}" data-tab="themes">
-                <i class="fa-solid fa-palette"></i> Themes (${THEMES_CATALOG.length})
-              </button>
-            </div>
-            <div class="lm-store-search">
-              <i class="fa-solid fa-magnifying-glass"></i>
-              <input type="text" id="lmStoreSearchInput" placeholder="Search apps or themes..." value="${escapeHtml(this._searchQuery)}" />
-            </div>
+            ${storeControlsHtml}
           </div>
+          `}
           <div class="lm-store-body">
             <div class="lm-store-grid">
               ${this._activeTab === 'apps'
@@ -629,23 +634,26 @@
         </div>
       `;
 
+      const controlsScope = headerSlot || winBody;
+
       // Bind Tabs
-      winBody.querySelectorAll('.lm-store-tab').forEach((btn) => {
+      controlsScope.querySelectorAll('.lm-store-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           playClickSound();
           this._activeTab = btn.getAttribute('data-tab') || 'apps';
-          this.renderAppStoreApp(winBody);
+          this.renderAppStoreApp(winBody, activeWinObj);
         });
       });
 
       // Bind Search
-      const searchInput = winBody.querySelector('#lmStoreSearchInput');
+      const searchInput = controlsScope.querySelector('#lmStoreSearchInput');
       if (searchInput) {
         searchInput.addEventListener('input', (e) => {
           this._searchQuery = e.target.value;
           const pos = e.target.selectionStart;
-          this.renderAppStoreApp(winBody);
-          const nextInput = winBody.querySelector('#lmStoreSearchInput');
+          this.renderAppStoreApp(winBody, activeWinObj);
+          const nextScope = (activeWinObj && typeof activeWinObj.getHeaderSlot === 'function' && activeWinObj.getHeaderSlot()) || winBody;
+          const nextInput = nextScope.querySelector('#lmStoreSearchInput');
           if (nextInput) {
             nextInput.focus();
             if (typeof pos === 'number') {
@@ -787,7 +795,7 @@
         el.style.left = '0px';
         el.style.top = '0px';
         el.style.width = '100vw';
-        el.style.height = height;
+        el.style.height = '100vh';
       }
       el.classList.add('active');
     },
@@ -812,6 +820,7 @@
           } catch (e) {}
           delete winEl.dataset.preSnapBounds;
         }
+        this._syncWindowMaximizeState(winEl, false);
         return;
       }
 
@@ -827,15 +836,37 @@
       winEl.classList.remove('snapped-left', 'snapped-right', 'maximized');
       if (mode === 'left') {
         winEl.classList.add('snapped-left');
+        this._syncWindowMaximizeState(winEl, false);
       } else if (mode === 'right') {
         winEl.classList.add('snapped-right');
+        this._syncWindowMaximizeState(winEl, false);
       } else if (mode === 'max') {
         winEl.classList.add('maximized');
+        this._syncWindowMaximizeState(winEl, true);
       }
       if (mode === 'left' || mode === 'right' || mode === 'max') {
         try {
           window.LunamixAchievements?.unlock('window_snapper');
         } catch (e) {}
+      }
+    },
+
+    _syncWindowMaximizeState(winEl, isMax) {
+      const wm = window.WindowManager;
+      if (wm && wm.windows && winEl.dataset && winEl.dataset.app && wm.windows[winEl.dataset.app]) {
+        wm.windows[winEl.dataset.app].isMaximized = isMax;
+      }
+      const maxIcon = winEl.querySelector('[data-action="maximize"] i');
+      if (maxIcon) {
+        maxIcon.className = isMax ? 'fa-solid fa-window-restore' : 'fa-solid fa-square';
+      }
+      if (wm && typeof wm.syncDockVisibility === 'function') {
+        wm.syncDockVisibility();
+      } else if (document.body) {
+        const hasMax = Boolean(
+          document.querySelector('.window.maximized:not(.minimized):not(.closing), .os-window.maximized:not(.minimized):not(.closing)')
+        );
+        document.body.classList.toggle('lm-has-maximized', hasMax);
       }
     }
   };

@@ -111,13 +111,6 @@
       icon: 'fa-power-off',
       xp: 10
     },
-    account_created: {
-      id: 'account_created',
-      title: 'Identity Established',
-      desc: 'Create or sign in to a Lunamix OS account.',
-      icon: 'fa-user-check',
-      xp: 20
-    },
     app_installer: {
       id: 'app_installer',
       title: 'App Collector',
@@ -173,6 +166,55 @@
       desc: 'Launch the Games Hub from the desktop or dock.',
       icon: 'fa-gamepad',
       xp: 20
+    },
+    stealth_agent: {
+      id: 'stealth_agent',
+      title: 'Incognito',
+      desc: 'Apply a tab disguise cloak preset or custom cloak.',
+      icon: 'fa-shield-halved',
+      xp: 20
+    },
+    math_whiz: {
+      id: 'math_whiz',
+      title: 'Quick Maths',
+      desc: 'Solve an equation using the Calculator.',
+      icon: 'fa-calculator',
+      xp: 15
+    },
+    code_builder: {
+      id: 'code_builder',
+      title: 'Web Builder',
+      desc: 'Run custom code or a template in App Creator.',
+      icon: 'fa-code',
+      xp: 25
+    },
+    social_butterfly: {
+      id: 'social_butterfly',
+      title: 'Community Connected',
+      desc: 'Open Lunamix Chat from the desktop or dock.',
+      icon: 'fa-comments',
+      xp: 15
+    },
+    proxy_voyager: {
+      id: 'proxy_voyager',
+      title: 'Web Voyager',
+      desc: 'Open Proxy Hub, Fern, or GUST to browse the web.',
+      icon: 'fa-globe',
+      xp: 20
+    },
+    retro_gamer: {
+      id: 'retro_gamer',
+      title: 'Retro Legend',
+      desc: 'Launch Eaglercraft GX or the Retro Emulator.',
+      icon: 'fa-cube',
+      xp: 25
+    },
+    power_explorer: {
+      id: 'power_explorer',
+      title: 'Power User',
+      desc: 'Open 6 or more different apps in a session.',
+      icon: 'fa-bolt',
+      xp: 40
     }
   };
 
@@ -334,7 +376,15 @@
       sessionOpenedApps.add(appId);
       if (appId === 'games') this.unlock('gamer');
       if (appId === 'terminal') this.unlock('terminal_user');
+      if (appId === 'chat') this.unlock('social_butterfly');
+      if (appId === 'browser' || appId === 'proxy' || appId === 'fern' || appId === 'gust') {
+        this.unlock('proxy_voyager');
+      }
+      if (appId === 'eaglercraft' || appId === 'emulator') {
+        this.unlock('retro_gamer');
+      }
       if (sessionOpenedApps.size >= 3) this.unlock('explorer');
+      if (sessionOpenedApps.size >= 6) this.unlock('power_explorer');
     },
 
     renderAchievementsApp(winBody, winObj) {
@@ -452,6 +502,19 @@
   window.renderAchievementsApp = function (winBody, winObj) {
     LunamixAchievements.renderAchievementsApp(winBody, winObj);
   };
+  window.addEventListener('lunamix-cloak-changed', (e) => {
+    const preset = e && e.detail && e.detail.preset;
+    if (preset && preset !== 'default') {
+      LunamixAchievements.unlock('stealth_agent');
+    }
+  });
+  setTimeout(() => {
+    const desk = document.getElementById('desktop');
+    const dash = document.getElementById('dashShell');
+    if ((desk && desk.style.display === 'block') || (dash && dash.classList.contains('active'))) {
+      LunamixAchievements.unlock('first_boot');
+    }
+  }, 50);
 
   // ==========================================================================
   // 2. Notes / Text Editor App (renderNotesApp)
@@ -576,6 +639,20 @@
     function render() {
       const activeNote = notes.find((n) => n.id === activeId) || null;
       const counts = activeNote ? getCounts(activeNote.content) : { words: 0, chars: 0 };
+      const notesToolbarHtml = activeNote
+        ? `
+          <input class="lm-notes-title-input" type="text" value="${escapeHtml(activeNote.title)}" placeholder="Note title..." />
+          <button class="lm-notes-action-btn" data-action="export" type="button" title="Export as .txt">
+            <i class="fa-solid fa-download"></i> Export .txt
+          </button>
+          <button class="lm-notes-action-btn danger" data-action="delete" type="button" title="Delete note">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        `
+        : '';
+      const headerSlot = winObj && typeof winObj.setHeaderContent === 'function'
+        ? winObj.setHeaderContent(notesToolbarHtml)
+        : null;
 
       winBody.innerHTML = `
         <div class="lm-notes-app">
@@ -592,15 +669,7 @@
             ${
               activeNote
                 ? `
-              <div class="lm-notes-toolbar">
-                <input class="lm-notes-title-input" type="text" value="${escapeHtml(activeNote.title)}" placeholder="Note title..." />
-                <button class="lm-notes-action-btn" data-action="export" type="button" title="Export as .txt">
-                  <i class="fa-solid fa-download"></i> Export .txt
-                </button>
-                <button class="lm-notes-action-btn danger" data-action="delete" type="button" title="Delete note">
-                  <i class="fa-solid fa-trash"></i>
-                </button>
-              </div>
+              ${headerSlot ? '' : `<div class="lm-notes-toolbar">${notesToolbarHtml}</div>`}
               <textarea class="lm-notes-textarea" placeholder="Start typing your note...">${escapeHtml(activeNote.content)}</textarea>
               <div class="lm-notes-footer">
                 <span class="lm-notes-counts">${counts.words} words | ${counts.chars} characters</span>
@@ -628,7 +697,8 @@
       });
 
       if (activeNote) {
-        const titleInput = winBody.querySelector('.lm-notes-title-input');
+        const toolbarScope = headerSlot || winBody;
+        const titleInput = toolbarScope.querySelector('.lm-notes-title-input');
         const textarea = winBody.querySelector('.lm-notes-textarea');
         const countsEl = winBody.querySelector('.lm-notes-counts');
         const savedEl = winBody.querySelector('.lm-notes-saved');
@@ -653,8 +723,8 @@
           renderListOnly();
         });
 
-        winBody.querySelector('[data-action="export"]').addEventListener('click', exportActiveNote);
-        winBody.querySelector('[data-action="delete"]').addEventListener('click', () => {
+        toolbarScope.querySelector('[data-action="export"]').addEventListener('click', exportActiveNote);
+        toolbarScope.querySelector('[data-action="delete"]').addEventListener('click', () => {
           deleteNote(activeNote.id);
         });
       }
@@ -969,195 +1039,4 @@
 
   window.renderMusicApp = renderMusicApp;
 
-  // ==========================================================================
-  // 4. Media / Screenshot Viewer App (renderMediaViewerApp)
-  // ==========================================================================
-  function createSampleCanvasUrl() {
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = 800;
-      canvas.height = 450;
-      const ctx = canvas.getContext('2d');
-      const grad = ctx.createLinearGradient(0, 0, 800, 450);
-      grad.addColorStop(0, '#0a0e1a');
-      grad.addColorStop(0.5, '#172554');
-      grad.addColorStop(1, '#0f766e');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 800, 450);
-
-      ctx.fillStyle = 'rgba(125, 211, 192, 0.18)';
-      ctx.beginPath();
-      ctx.arc(620, 120, 95, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#e8eaed';
-      ctx.font = 'bold 34px Inter, sans-serif';
-      ctx.fillText('Lunamix OS v2.0.0', 56, 205);
-      ctx.fillStyle = '#7dd3c0';
-      ctx.font = '18px Inter, sans-serif';
-      ctx.fillText('Media & Screenshot Viewer | Open local files or paste an image URL', 56, 245);
-      return canvas.toDataURL('image/png');
-    } catch (_) {
-      return '';
-    }
-  }
-
-  function renderMediaViewerApp(winBody, winObj) {
-    const sampleUrl = createSampleCanvasUrl();
-    const items = sampleUrl ? [{ name: 'Lunamix Sample Canvas', src: sampleUrl }] : [];
-    let activeIdx = items.length > 0 ? 0 : -1;
-    let zoom = 1;
-    let rotation = 0;
-    let flipX = 1;
-
-    function addFiles(fileList) {
-      const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
-      if (files.length === 0) return;
-      files.forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          items.push({ name: file.name, src: ev.target.result });
-          activeIdx = items.length - 1;
-          zoom = 1;
-          rotation = 0;
-          flipX = 1;
-          render();
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function applyTransform() {
-      const img = winBody.querySelector('.lm-media-img');
-      const status = winBody.querySelector('.lm-media-status');
-      if (img) {
-        img.style.transform = `scale(${zoom * flipX}, ${zoom}) rotate(${rotation}deg)`;
-      }
-      if (status) {
-        status.textContent = `${Math.round(zoom * 100)}% | ${rotation} deg`;
-      }
-    }
-
-    function render() {
-      const current = activeIdx >= 0 ? items[activeIdx] : null;
-      winBody.innerHTML = `
-        <div class="lm-media-app">
-          <div class="lm-media-toolbar">
-            <label class="lm-media-btn primary" style="cursor:pointer;">
-              <i class="fa-solid fa-folder-open"></i> Open Image
-              <input type="file" accept="image/*" multiple style="display:none;" class="lm-media-file-input" />
-            </label>
-            <input class="lm-media-url-input" type="text" placeholder="Paste image or data URL and press Enter..." />
-            <button class="lm-media-btn" data-action="zoom-out" type="button" title="Zoom Out"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
-            <button class="lm-media-btn" data-action="zoom-in" type="button" title="Zoom In"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
-            <button class="lm-media-btn" data-action="rotate-left" type="button" title="Rotate Left"><i class="fa-solid fa-rotate-left"></i></button>
-            <button class="lm-media-btn" data-action="rotate-right" type="button" title="Rotate Right"><i class="fa-solid fa-rotate-right"></i></button>
-            <button class="lm-media-btn" data-action="flip" type="button" title="Flip Horizontal"><i class="fa-solid fa-arrows-left-right"></i></button>
-            <button class="lm-media-btn" data-action="reset" type="button" title="Reset View">Reset</button>
-            <span class="lm-media-status">${Math.round(zoom * 100)}% | ${rotation} deg</span>
-          </div>
-          <div class="lm-media-stage">
-            ${
-              current
-                ? `<img class="lm-media-img" src="${escapeHtml(current.src)}" alt="${escapeHtml(current.name)}" />`
-                : `<div class="lm-media-empty">
-                    <i class="fa-solid fa-image" style="font-size:2.4rem;opacity:0.45;margin-bottom:8px;"></i>
-                    <div>Open an image file or drop one here to inspect it.</div>
-                  </div>`
-            }
-          </div>
-          <div class="lm-media-strip">
-            ${items
-              .map(
-                (item, idx) => `
-              <div class="lm-media-thumb ${idx === activeIdx ? 'active' : ''}" data-thumb-idx="${idx}" title="${escapeHtml(item.name)}">
-                <img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.name)}" />
-              </div>
-            `
-              )
-              .join('')}
-          </div>
-        </div>
-      `;
-
-      applyTransform();
-
-      winBody.querySelector('.lm-media-file-input').addEventListener('change', (e) => {
-        addFiles(e.target.files);
-      });
-
-      const urlInput = winBody.querySelector('.lm-media-url-input');
-      urlInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && urlInput.value.trim()) {
-          const safeSrc = sanitizeMediaUrl(urlInput.value);
-          if (!safeSrc) {
-            urlInput.value = '';
-            urlInput.placeholder = 'Invalid URL (only http/https, ./, or raster image data URLs allowed)';
-            return;
-          }
-          items.push({ name: 'Image URL', src: safeSrc });
-          activeIdx = items.length - 1;
-          zoom = 1;
-          rotation = 0;
-          flipX = 1;
-          render();
-        }
-      });
-
-      const stage = winBody.querySelector('.lm-media-stage');
-      stage.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        stage.classList.add('drag-over');
-      });
-      stage.addEventListener('dragleave', () => stage.classList.remove('drag-over'));
-      stage.addEventListener('drop', (e) => {
-        e.preventDefault();
-        stage.classList.remove('drag-over');
-        if (e.dataTransfer && e.dataTransfer.files) {
-          addFiles(e.dataTransfer.files);
-        }
-      });
-
-      winBody.querySelector('[data-action="zoom-in"]').addEventListener('click', () => {
-        zoom = Math.min(4, +(zoom + 0.25).toFixed(2));
-        applyTransform();
-      });
-      winBody.querySelector('[data-action="zoom-out"]').addEventListener('click', () => {
-        zoom = Math.max(0.25, +(zoom - 0.25).toFixed(2));
-        applyTransform();
-      });
-      winBody.querySelector('[data-action="rotate-left"]').addEventListener('click', () => {
-        rotation = (rotation - 90) % 360;
-        applyTransform();
-      });
-      winBody.querySelector('[data-action="rotate-right"]').addEventListener('click', () => {
-        rotation = (rotation + 90) % 360;
-        applyTransform();
-      });
-      winBody.querySelector('[data-action="flip"]').addEventListener('click', () => {
-        flipX = flipX * -1;
-        applyTransform();
-      });
-      winBody.querySelector('[data-action="reset"]').addEventListener('click', () => {
-        zoom = 1;
-        rotation = 0;
-        flipX = 1;
-        applyTransform();
-      });
-
-      winBody.querySelectorAll('.lm-media-thumb').forEach((thumb) => {
-        thumb.addEventListener('click', () => {
-          activeIdx = Number(thumb.getAttribute('data-thumb-idx')) || 0;
-          zoom = 1;
-          rotation = 0;
-          flipX = 1;
-          render();
-        });
-      });
-    }
-
-    render();
-  }
-
-  window.renderMediaViewerApp = renderMediaViewerApp;
 })();
